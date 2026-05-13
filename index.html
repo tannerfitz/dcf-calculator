@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>DCF Valuation Calculator</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6fb;color:#1f2937;padding:24px;line-height:1.5;}
+  .wrap{max-width:1320px;margin:0 auto;}
+
+  .header{background:linear-gradient(135deg,#1e3a8a 0%,#3730a3 50%,#5b21b6 100%);color:#fff;padding:28px 32px;border-radius:14px;box-shadow:0 12px 32px rgba(30,58,138,0.25);margin-bottom:24px;}
+  .header h1{font-size:28px;font-weight:700;letter-spacing:0.2px;}
+  .header .sub{margin-top:6px;font-size:14px;opacity:0.85;}
+
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:24px;align-items:start;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 4px 14px rgba(15,23,42,0.06);}
+  .card+.card{margin-top:18px;}
+  .card h3{font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:0.7px;font-weight:700;margin-bottom:16px;}
+
+  .input-group{margin-bottom:14px;}
+  .input-group label{display:block;font-size:12px;color:#64748b;font-weight:600;margin-bottom:4px;}
+  .input-group input{width:100%;padding:8px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:14px;font-family:inherit;outline:none;}
+  .input-group input:focus{border-color:#3730a3;box-shadow:0 0 0 3px rgba(55,48,163,0.12);}
+  .input-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
+  .input-row input{padding:6px 4px;text-align:center;font-size:13px;}
+  .row-labels{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px;}
+  .row-labels div{font-size:11px;color:#94a3b8;text-align:center;}
+
+  .divider{height:1px;background:#e2e8f0;margin:18px 0;}
+  .fine-print{font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.5;}
+
+  .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .kpi{background:#f8fafc;padding:14px 16px;border-radius:10px;border-left:4px solid #3730a3;}
+  .kpi .label{font-size:11px;text-transform:uppercase;color:#64748b;font-weight:600;letter-spacing:0.5px;}
+  .kpi .value{font-size:22px;font-weight:700;margin-top:4px;color:#0f172a;font-variant-numeric:tabular-nums;}
+  .kpi.primary{background:linear-gradient(135deg,#1e3a8a,#5b21b6);color:#fff;border-left-color:transparent;grid-column:1 / -1;}
+  .kpi.primary .label{color:rgba(255,255,255,0.8);}
+  .kpi.primary .value{color:#fff;font-size:30px;}
+  .kpi.compare{grid-column:1 / -1;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #d97706;}
+  .kpi.compare.pos{border-left-color:#059669;}
+  .kpi.compare.neg{border-left-color:#dc2626;}
+  .kpi.compare .value{font-size:16px;font-weight:600;color:#475569;}
+  .delta{font-size:14px;margin-top:4px;font-weight:700;}
+  .delta.pos{color:#059669;}
+  .delta.neg{color:#dc2626;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{background:#f1f5f9;padding:10px 10px;text-align:right;color:#334155;font-weight:600;border-bottom:2px solid #e2e8f0;font-size:11px;text-transform:uppercase;letter-spacing:0.4px;}
+  th:first-child,td:first-child{text-align:left;}
+  td{padding:9px 10px;border-bottom:1px solid #f1f5f9;font-variant-numeric:tabular-nums;text-align:right;}
+  td:first-child{text-align:left;font-weight:600;color:#0f172a;}
+
+  .chart-wrap{position:relative;height:260px;margin-top:18px;}
+
+  .sens table{margin-top:8px;}
+  .sens th,.sens td{text-align:center;padding:8px 6px;font-size:12px;}
+  .sens td.lbl{background:#f8fafc;font-weight:600;color:#475569;}
+  .sens td.cell{font-weight:600;color:#0f172a;}
+  .sens td.cell.center{background:#fef9c3;outline:2px solid #d97706;outline-offset:-2px;}
+  .sens td.cell.green{background:#d1fae5;color:#065f46;}
+  .sens td.cell.red{background:#fee2e2;color:#991b1b;}
+  .sens td.cell.dim{color:#cbd5e1;background:#f8fafc;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>DCF Valuation Calculator</h1>
+    <div class="sub">Project free cash flows, discount them to present value, and back into an intrinsic share price.</div>
+  </div>
+
+  <div class="grid">
+    <!-- ============ INPUTS ============ -->
+    <div>
+      <div class="card">
+        <h3>Company</h3>
+        <div class="input-group">
+          <label>Company name (optional)</label>
+          <input type="text" id="companyName" placeholder="e.g. Apple Inc." value="Example Co." />
+        </div>
+        <div class="input-group">
+          <label>Last fiscal year revenue ($M)</label>
+          <input type="number" id="revenue" value="10000" step="100" />
+        </div>
+        <div class="input-group">
+          <label>Shares outstanding (M)</label>
+          <input type="number" id="shares" value="1000" step="10" />
+        </div>
+        <div class="input-group">
+          <label>Net debt ($M — debt minus cash; negative if net cash)</label>
+          <input type="number" id="netDebt" value="500" step="50" />
+        </div>
+        <div class="input-group">
+          <label>Current stock price ($) — for comparison</label>
+          <input type="number" id="currentPrice" value="50" step="0.50" />
+        </div>
+
+        <div class="divider"></div>
+        <h3>Forecast Assumptions</h3>
+
+        <div class="input-group">
+          <label>Revenue growth (%) — Year 1 → Year 5</label>
+          <div class="input-row">
+            <input type="number" class="growth" value="8" step="0.5" />
+            <input type="number" class="growth" value="7" step="0.5" />
+            <input type="number" class="growth" value="6" step="0.5" />
+            <input type="number" class="growth" value="5" step="0.5" />
+            <input type="number" class="growth" value="4" step="0.5" />
+          </div>
+          <div class="row-labels"><div>Y1</div><div>Y2</div><div>Y3</div><div>Y4</div><div>Y5</div></div>
+        </div>
+
+        <div class="input-group">
+          <label>Operating margin (%)</label>
+          <input type="number" id="opMargin" value="20" step="0.5" />
+        </div>
+        <div class="input-group">
+          <label>Tax rate (%)</label>
+          <input type="number" id="taxRate" value="21" step="0.5" />
+        </div>
+        <div class="input-group">
+          <label>Capex as % of revenue</label>
+          <input type="number" id="capex" value="5" step="0.5" />
+        </div>
+        <div class="input-group">
+          <label>Discount rate / WACC (%)</label>
+          <input type="number" id="wacc" value="9" step="0.25" />
+        </div>
+        <div class="input-group">
+          <label>Terminal growth rate (%)</label>
+          <input type="number" id="termGrowth" value="2.5" step="0.25" />
+        </div>
+
+        <div class="fine-print">Inputs auto-recalculate on every change. This is a simplified DCF — real models add depreciation/amortization back to NOPAT and subtract working-capital changes. The valuation framework is identical.</div>
+      </div>
+    </div>
+
+    <!-- ============ OUTPUTS ============ -->
+    <div>
+      <div class="card">
+        <h3>Valuation</h3>
+        <div class="kpi-grid">
+          <div class="kpi primary">
+            <div class="label">Fair Value Per Share</div>
+            <div class="value" id="fairValue">$—</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Enterprise Value ($M)</div>
+            <div class="value" id="enterpriseValue">—</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Equity Value ($M)</div>
+            <div class="value" id="equityValue">—</div>
+          </div>
+          <div class="kpi compare" id="compareCard">
+            <div class="label">vs. Current Price</div>
+            <div class="value" id="vsPrice">—</div>
+            <div class="delta" id="vsPriceDelta">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Projected Free Cash Flow</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Revenue ($M)</th>
+              <th>Op Income ($M)</th>
+              <th>NOPAT ($M)</th>
+              <th>Capex ($M)</th>
+              <th>FCF ($M)</th>
+              <th>PV of FCF ($M)</th>
+            </tr>
+          </thead>
+          <tbody id="fcfBody"></tbody>
+          <tfoot id="fcfFoot"></tfoot>
+        </table>
+        <div class="chart-wrap"><canvas id="fcfChart"></canvas></div>
+      </div>
+
+      <div class="card sens">
+        <h3>Sensitivity — Fair Value per Share</h3>
+        <p style="font-size:12px;color:#64748b;margin-bottom:6px;">How fair value changes when WACC (columns) and terminal growth (rows) move. Highlighted center cell = your current assumptions. Green = above current price, red = below.</p>
+        <table id="sensTable"></table>
+        <div class="fine-print"><strong>Notice how much the cells swing.</strong> A 1% change in WACC or terminal growth can swing the fair value by 20-40%. That sensitivity is the most important lesson in DCF — there is no single right answer, only a range.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 0) => !isFinite(n) ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+const fmt$ = (n, d = 2) => !isFinite(n) ? '—' : '$' + n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+
+let chart = null;
+
+function readInputs() {
+  const growths = Array.from(document.querySelectorAll('.growth')).map(i => (parseFloat(i.value) || 0) / 100);
+  return {
+    revenue: parseFloat($('revenue').value) || 0,
+    shares: parseFloat($('shares').value) || 1,
+    netDebt: parseFloat($('netDebt').value) || 0,
+    currentPrice: parseFloat($('currentPrice').value) || 0,
+    opMargin: (parseFloat($('opMargin').value) || 0) / 100,
+    taxRate: (parseFloat($('taxRate').value) || 0) / 100,
+    capex: (parseFloat($('capex').value) || 0) / 100,
+    wacc: (parseFloat($('wacc').value) || 0) / 100,
+    termGrowth: (parseFloat($('termGrowth').value) || 0) / 100,
+    growths,
+  };
+}
+
+function computeDCF(inp) {
+  const years = [];
+  let rev = inp.revenue;
+  for (let y = 0; y < 5; y++) {
+    rev = rev * (1 + (inp.growths[y] || 0));
+    const opIncome = rev * inp.opMargin;
+    const nopat = opIncome * (1 - inp.taxRate);
+    const capexAmt = rev * inp.capex;
+    const fcf = nopat - capexAmt;
+    const pv = fcf / Math.pow(1 + inp.wacc, y + 1);
+    years.push({ year: y + 1, revenue: rev, opIncome, nopat, capex: capexAmt, fcf, pv });
+  }
+  const finalFCF = years[4].fcf;
+  let tv = NaN, pvTV = NaN;
+  if (inp.wacc > inp.termGrowth) {
+    tv = (finalFCF * (1 + inp.termGrowth)) / (inp.wacc - inp.termGrowth);
+    pvTV = tv / Math.pow(1 + inp.wacc, 5);
+  }
+  const sumPVFCF = years.reduce((a, b) => a + b.pv, 0);
+  const enterpriseValue = sumPVFCF + (isFinite(pvTV) ? pvTV : 0);
+  const equityValue = enterpriseValue - inp.netDebt;
+  const fairValue = inp.shares > 0 ? equityValue / inp.shares : NaN;
+  return { years, terminalValue: tv, pvTerminalValue: pvTV, sumPVFCF, enterpriseValue, equityValue, fairValue };
+}
+
+function renderTable(r) {
+  const body = $('fcfBody');
+  body.innerHTML = '';
+  r.years.forEach(y => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>Y${y.year}</td>
+      <td>${fmt(y.revenue)}</td>
+      <td>${fmt(y.opIncome)}</td>
+      <td>${fmt(y.nopat)}</td>
+      <td>(${fmt(y.capex)})</td>
+      <td>${fmt(y.fcf)}</td>
+      <td>${fmt(y.pv)}</td>`;
+    body.appendChild(row);
+  });
+  const foot = $('fcfFoot');
+  foot.innerHTML = `
+    <tr><td colspan="6" style="text-align:right;font-weight:600;color:#475569;">Sum of PV of FCF (Y1–Y5)</td><td style="font-weight:700;">${fmt(r.sumPVFCF)}</td></tr>
+    <tr><td colspan="6" style="text-align:right;font-weight:600;color:#475569;">Terminal Value (year 5, nominal)</td><td style="font-weight:700;">${fmt(r.terminalValue)}</td></tr>
+    <tr><td colspan="6" style="text-align:right;font-weight:600;color:#475569;">PV of Terminal Value</td><td style="font-weight:700;">${fmt(r.pvTerminalValue)}</td></tr>
+    <tr style="background:#f8fafc;border-top:2px solid #cbd5e1;"><td colspan="6" style="text-align:right;font-weight:700;color:#1e3a8a;">Enterprise Value</td><td style="font-weight:700;color:#1e3a8a;">${fmt(r.enterpriseValue)}</td></tr>`;
+}
+
+function renderChart(years) {
+  const ctx = $('fcfChart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: years.map(y => `Y${y.year}`),
+      datasets: [
+        { label: 'Nominal FCF', data: years.map(y => y.fcf), backgroundColor: 'rgba(148,163,184,0.65)', borderRadius: 4 },
+        { label: 'Present Value', data: years.map(y => y.pv), backgroundColor: 'rgba(55,48,163,0.9)', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 14, font: { size: 12 } } } },
+      scales: { y: { ticks: { callback: v => '$' + v.toLocaleString() }, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } }
+    }
+  });
+}
+
+function renderSensitivity(inp, currentResult) {
+  const baseWACC = inp.wacc * 100;
+  const baseG = inp.termGrowth * 100;
+  const waccs = [-2, -1, 0, 1, 2].map(d => baseWACC + d);
+  const gs = [1, 0.5, 0, -0.5, -1].map(d => baseG + d);
+  let html = '<thead><tr><th></th>';
+  waccs.forEach(w => html += `<th>WACC ${w.toFixed(2)}%</th>`);
+  html += '</tr></thead><tbody>';
+  gs.forEach((g, gi) => {
+    html += `<tr><td class="lbl">g = ${g.toFixed(2)}%</td>`;
+    waccs.forEach((w, wi) => {
+      const localInp = { ...inp, wacc: w / 100, termGrowth: g / 100 };
+      const r = computeDCF(localInp);
+      const isCenter = (gi === 2 && wi === 2);
+      let classes = 'cell';
+      if (isCenter) classes += ' center';
+      else if (inp.currentPrice > 0 && isFinite(r.fairValue)) {
+        if (r.fairValue > inp.currentPrice * 1.05) classes += ' green';
+        else if (r.fairValue < inp.currentPrice * 0.95) classes += ' red';
+      }
+      if (!isFinite(r.fairValue)) classes += ' dim';
+      const txt = isFinite(r.fairValue) ? `$${r.fairValue.toFixed(2)}` : '—';
+      html += `<td class="${classes}">${txt}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  $('sensTable').innerHTML = html;
+}
+
+function recalc() {
+  const inp = readInputs();
+  const r = computeDCF(inp);
+  $('fairValue').textContent = fmt$(r.fairValue);
+  $('enterpriseValue').textContent = fmt(r.enterpriseValue);
+  $('equityValue').textContent = fmt(r.equityValue);
+
+  const compareCard = $('compareCard');
+  compareCard.classList.remove('pos', 'neg');
+  if (inp.currentPrice > 0 && isFinite(r.fairValue)) {
+    const diff = ((r.fairValue - inp.currentPrice) / inp.currentPrice) * 100;
+    $('vsPrice').textContent = `${fmt$(r.fairValue)} fair vs. ${fmt$(inp.currentPrice)} current`;
+    const deltaEl = $('vsPriceDelta');
+    if (diff > 5) {
+      deltaEl.textContent = `↑ ${diff.toFixed(1)}% undervalued`;
+      deltaEl.className = 'delta pos';
+      compareCard.classList.add('pos');
+    } else if (diff < -5) {
+      deltaEl.textContent = `↓ ${Math.abs(diff).toFixed(1)}% overvalued`;
+      deltaEl.className = 'delta neg';
+      compareCard.classList.add('neg');
+    } else {
+      deltaEl.textContent = `${diff >= 0 ? '↑' : '↓'} ${Math.abs(diff).toFixed(1)}% — close to fair`;
+      deltaEl.className = 'delta';
+    }
+  } else {
+    $('vsPrice').textContent = 'Enter current price for comparison';
+    $('vsPriceDelta').textContent = '';
+  }
+  renderTable(r);
+  renderChart(r.years);
+  renderSensitivity(inp, r);
+}
+
+document.querySelectorAll('input').forEach(i => {
+  i.addEventListener('input', recalc);
+  i.addEventListener('change', recalc);
+});
+recalc();
+</script>
+</body>
+</html>
